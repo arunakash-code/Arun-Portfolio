@@ -322,8 +322,16 @@
       .turn.drag {
         cursor: grabbing;
       }
+      .code3d {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
       .spin {
         position: absolute;
+        z-index: 1;
         left: 50%;
         bottom: 3%;
         height: 94%;
@@ -1197,6 +1205,7 @@
         <div class="sel">
           <span class="tag">arun-s.jpg</span
           ><div class="turn" role="img" aria-label="Arun S in a black suit, turning 360 degrees on the spot">
+            <canvas class="code3d" aria-hidden="true"></canvas>
             <div class="spin"></div>
           </div><i
             style="top: -6px; left: -6px"
@@ -1585,6 +1594,68 @@
             turn.addEventListener("pointercancel", end);
             render();
             requestAnimationFrame(tick);
+          }
+        }
+        /* code flying out of the frame toward the viewer, behind the turning figure */
+        {
+          const cv = document.querySelector(".code3d");
+          if (cv) {
+            const ctx = cv.getContext("2d");
+            const CODE = [
+              "php artisan migrate --force", "Route::middleware('jwt.auth')", "JWTAuth::attempt($creds)",
+              "aws s3api put-bucket-policy", "certbot --nginx -d api.dealzta.com", "sudo systemctl reload nginx",
+              "messaging.send(payload)", "admin.messaging().sendEach()", "ollama run qwen2.5", "if (flagged) return 403;",
+              "const [deals, setDeals] = useState([])", "await fetch('/api/posts')", "SELECT * FROM posts WHERE", "git push origin main",
+              "eas build --platform ios", "./gradlew bundleRelease", "Cashfree.createOrder()", "vision.safeSearch(img)",
+              "<?php", "{ }", "=>", "</>", "async", "200 OK", "ssh ubuntu@ec2", "pm2 restart all", "Schema::create()",
+              "useEffect(() => {", "python manage.py runserver", "@RestController", "mysqldump --single-transaction",
+            ];
+            const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+            let W = 0, H = 0, dpr = 1, live = true, last = 0;
+            const P = [];
+            const spawn = (far) => {
+              const ang = Math.random() * 6.283, rad = 0.25 + Math.random() * 1.1;
+              return {
+                x: Math.cos(ang) * rad, y: Math.sin(ang) * rad * 1.2,
+                z: far ? 1.2 + Math.random() * 0.4 : 0.15 + Math.random() * 1.45,
+                t: CODE[(Math.random() * CODE.length) | 0],
+                red: Math.random() < 0.22,
+              };
+            };
+            for (let i = 0; i < 34; i++) P.push(spawn(false));
+            const size = () => {
+              dpr = Math.min(devicePixelRatio || 1, 2);
+              W = cv.clientWidth; H = cv.clientHeight;
+              cv.width = W * dpr; cv.height = H * dpr;
+            };
+            new ResizeObserver(size).observe(cv);
+            new IntersectionObserver((e) => (live = e[0].isIntersecting)).observe(cv);
+            const draw = (now) => {
+              const dt = Math.min(now - (last || now), 50) / 1000;
+              last = now;
+              if (W && (live || !last)) {
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                ctx.clearRect(0, 0, W, H);
+                const f = W * 0.42, cx = W / 2, cy = H * 0.45;
+                P.sort((a, b) => b.z - a.z);
+                for (const p of P) {
+                  if (!still) p.z -= dt * 0.16;
+                  if (p.z < 0.12) Object.assign(p, spawn(true));
+                  const sx = cx + (p.x / p.z) * f, sy = cy + (p.y / p.z) * f;
+                  const fs = Math.min(9 / p.z, 64);
+                  const a = Math.min(1, (1.6 - p.z) * 1.6) * Math.min(1, (p.z - 0.12) * 5);
+                  ctx.globalAlpha = Math.max(0, a) * 0.55;
+                  ctx.fillStyle = p.red ? "#e8231f" : "#141414";
+                  ctx.font = `${p.z < 0.45 ? 700 : 500} ${fs}px ui-monospace, Consolas, monospace`;
+                  ctx.textAlign = "center";
+                  ctx.fillText(p.t, sx, sy);
+                }
+                ctx.globalAlpha = 1;
+              }
+              if (!still) requestAnimationFrame(draw);
+            };
+            size();
+            requestAnimationFrame(draw);
           }
         }
         const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
